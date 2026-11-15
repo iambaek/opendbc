@@ -208,6 +208,8 @@ bool safety_rx_hook(const CANPacket_t *msg) {
   // Handles gas, brake, and regen paddle
   generic_rx_checks();
 
+  mads_state_update(vehicle_moving, acc_main_on, controls_allowed, brake_pressed || regen_braking, steering_disengage);
+
   // the relay malfunction hook runs on all incoming rx messages.
   // check all applicable tx msgs for liveness on sending bus.
   // used to detect a relay malfunction or control messages from disabled ECUs like the radar
@@ -337,6 +339,7 @@ void safety_tick(void) {
     if (lagging || frequency_invalid || !is_msg_valid(current_safety_config.rx_checks, i)) {
       rx_checks_invalid = true;
       controls_allowed = false;
+      mads_exit_controls(MADS_DISENGAGE_REASON_LAG);
     }
   }
 
@@ -456,6 +459,9 @@ int set_safety_hooks(uint16_t mode, uint16_t param) {
   reset_sample(&angle_meas);
 
   controls_allowed = false;
+  // MADS: never carry lateral engagement or edge state across safety mode changes; keep the configured mode
+  mads_set_system_state(m_mads_state.system_enabled, m_mads_state.disengage_lateral_on_brake, m_mads_state.pause_lateral_on_brake);
+  mads_button_press = MADS_BUTTON_UNAVAILABLE;
   relay_malfunction_reset();
   safety_rx_checks_invalid = false;
 
