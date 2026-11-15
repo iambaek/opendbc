@@ -97,6 +97,10 @@ class HyundaiLongitudinalBase(common.LongitudinalAccelSafetyTest):
   def _accel_msg(self, accel, aeb_req=False, aeb_decel=0):
     raise NotImplementedError
 
+  # MADS: acc_main_on is only read from stock SCC_CONTROL, which isn't parsed with openpilot longitudinal
+  def _acc_state_msg(self, enable):
+    raise NotImplementedError
+
   def test_set_resume_buttons(self):
     """
       SET and RESUME enter controls allowed on their falling edge.
