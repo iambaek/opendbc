@@ -249,6 +249,7 @@ uint32_t microsecond_timer_get(void);
 
 void safety_tick(void);
 void safety_heartbeat(bool engaged);
+void safety_heartbeat_mads(bool engaged_mads);
 void safety_heartbeat_check(void);
 void safety_alternative_experience(int alt_exp);
 
@@ -264,6 +265,35 @@ typedef enum {
 } GmHardware;
 
 typedef enum {HONDA_NIDEC, HONDA_BOSCH} HondaHw;
+
+// MADS (Modular Assistive Driving System), ported from sunnypilot: lateral control allowed
+// independently of longitudinal. Alternative experience bits, must match opendbc/safety/__init__.py
+#define ALT_EXP_ENABLE_MADS 1024
+#define ALT_EXP_MADS_DISENGAGE_LATERAL_ON_BRAKE 2048
+#define ALT_EXP_MADS_PAUSE_LATERAL_ON_BRAKE 4096
+
+// MADS disengage reasons, a bitmask
+#define MADS_DISENGAGE_REASON_NONE 0U
+#define MADS_DISENGAGE_REASON_BRAKE 1U
+#define MADS_DISENGAGE_REASON_LAG 2U
+#define MADS_DISENGAGE_REASON_ACC_MAIN_OFF 8U
+#define MADS_DISENGAGE_REASON_HEARTBEAT_ENGAGED_MISMATCH 32U
+#define MADS_DISENGAGE_REASON_STEERING_DISENGAGE 64U
+#define MADS_DISENGAGE_REASON_FAULT 128U  // invalid or lagging rx checks, speed mismatch
+
+typedef struct {
+  uint32_t active_reason;    // the reason that actually disengaged lateral
+  uint32_t pending_reasons;  // all conditions that would have disengaged lateral since the last engagement
+  uint32_t heartbeat_engaged_mismatches;  // count of mismatches between heartbeat_engaged and controls_allowed_lateral
+  bool heartbeat_engaged;    // MADS lateral engaged, passed in heartbeat USB command
+  bool controls_requested;   // lateral engagement requested, granted once nothing blocks it
+  bool button_pressed;       // LKAS/LFA button, set by the safety mode
+  bool button_pressed_prev;
+  bool acc_main_prev;
+  bool controls_allowed_prev;
+  bool braking_prev;
+  bool steering_disengage_prev;
+} MadsState;
 
 // for safety modes with curvature steering control
 typedef struct {
@@ -287,6 +317,7 @@ typedef struct {
   bool regen_braking_prev;
   bool steering_disengage;
   bool steering_disengage_prev;
+  bool controls_allowed_lateral;  // MADS: lateral allowed independently of controls_allowed
   bool cruise_engaged_prev;
   struct sample_t vehicle_speed;
   struct sample_t vehicle_speed_2;
@@ -308,6 +339,8 @@ typedef struct {
   // state for controls_allowed timeout logic
   bool heartbeat_engaged;             // openpilot enabled, passed in heartbeat USB command
   uint32_t heartbeat_engaged_mismatches;  // count of mismatches between heartbeat_engaged and controls_allowed
+
+  MadsState mads;
 
   // for safety modes with angle steering control
   uint32_t rt_angle_msgs;

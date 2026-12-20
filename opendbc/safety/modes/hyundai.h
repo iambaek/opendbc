@@ -140,6 +140,16 @@ static void hyundai_rx_hook(const CANPacket_t *msg) {
     hyundai_common_cruise_state_check(cruise_engaged);
   }
 
+  // MADS: ACC MAIN state from SCC11, used to engage lateral on main cruise
+  if (!safety_setup.hyundai_longitudinal && msg_matches(msg, 0x420U, safety_setup.hyundai_camera_scc ? 2U : 0U)) {
+    safety.acc_main_on = GET_BIT(msg, 0U);
+  }
+
+  // MADS: LKAS/LFA button toggles lateral independently of ACC
+  if (msg_matches(msg, 0x391U, 0U)) {
+    safety.mads.button_pressed = GET_BIT(msg, 4U);
+  }
+
   if (msg_matches(msg, 0x251U, 0U)) {
     int torque_driver_new = from_offset(GET_BYTES_LE(msg, 0, 2) & 0x7ffU, 1024);
     // update array of samples

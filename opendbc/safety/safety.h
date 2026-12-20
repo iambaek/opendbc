@@ -182,6 +182,7 @@ static bool rx_msg_safety_check(const CANPacket_t *msg,
   bool valid = is_msg_valid(index);
   if (!valid) {
     exit_controls();
+    mads_exit_controls(MADS_DISENGAGE_REASON_FAULT);
   }
   return valid;
 }
@@ -195,6 +196,12 @@ static bool rx_hook_copy(const CANPacket_t *msg) {
 
   // Handles gas, brake, and regen paddle
   generic_rx_checks();
+
+  // MADS: update the independent lateral controls allowed state on every valid rx message,
+  // an invalid one already exited lateral controls in rx_msg_safety_check
+  if (valid) {
+    mads_rx_update();
+  }
 
   // the relay malfunction hook runs on all incoming rx messages.
   // check all applicable tx msgs for liveness on sending bus.
@@ -284,6 +291,7 @@ static void tick_copy(void) {
     if (status->lagging || !is_msg_valid(i)) {
       rx_checks_invalid = true;
       exit_controls();
+      mads_exit_controls(status->lagging ? MADS_DISENGAGE_REASON_LAG : MADS_DISENGAGE_REASON_FAULT);
     }
   }
 
@@ -300,6 +308,9 @@ static void heartbeat_check_copy(void) {
   } else {
     safety.heartbeat_engaged_mismatches = 0U;
   }
+
+  // MADS: same timeout for lateral controls allowed
+  mads_heartbeat_check();
 }
 
 static void relay_malfunction_set(void) {
@@ -372,6 +383,10 @@ static int set_hooks_copy(uint16_t mode, uint16_t param) {
   safety = (SafetyState){
     .heartbeat_engaged = safety.heartbeat_engaged,
     .heartbeat_engaged_mismatches = safety.heartbeat_engaged_mismatches,
+    .mads = {
+      .heartbeat_engaged = safety.mads.heartbeat_engaged,
+      .heartbeat_engaged_mismatches = safety.mads.heartbeat_engaged_mismatches,
+    },
   };
 
   safety_config cfg = {0};
@@ -440,6 +455,11 @@ void safety_tick(void) {
 void safety_heartbeat(bool engaged) {
   safety_a.state.heartbeat_engaged = engaged;
   safety_b.state.heartbeat_engaged = engaged;
+}
+
+void safety_heartbeat_mads(bool engaged_mads) {
+  safety_a.state.mads.heartbeat_engaged = engaged_mads;
+  safety_b.state.mads.heartbeat_engaged = engaged_mads;
 }
 
 void safety_alternative_experience(int alt_exp) {
@@ -537,6 +557,7 @@ static void speed_mismatch_check(const float speed_2) {
   const int speed_delta = ROUND(speed_2 * VEHICLE_SPEED_FACTOR) - safety.vehicle_speed.values[0];
   if (safety_max_limit_check(speed_delta, MAX_SPEED_DELTA, -MAX_SPEED_DELTA)) {
     exit_controls();
+    mads_exit_controls(MADS_DISENGAGE_REASON_FAULT);
   }
 }
 

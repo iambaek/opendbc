@@ -70,6 +70,10 @@ bool get_controls_allowed(void){
   return safety.controls_allowed;
 }
 
+bool get_controls_allowed_lateral(void){
+  return safety.controls_allowed_lateral;
+}
+
 bool get_ignition_can(void){
   return ignition_can;
 }

@@ -83,9 +83,11 @@ static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
     if (msg_matches(msg, 0x1cfU, pt_bus)) {
       cruise_button = msg->data[2] & 0x7U;
       main_button = GET_BIT(msg, 19U);
+      safety.mads.button_pressed = GET_BIT(msg, 23U);  // MADS: LFA button
     } else {
       cruise_button = (msg->data[4] >> 4) & 0x7U;
       main_button = GET_BIT(msg, 34U);
+      safety.mads.button_pressed = GET_BIT(msg, 39U);  // MADS: LFA button (alt)
     }
     hyundai_common_cruise_buttons_check(cruise_button, main_button);
   }
@@ -122,6 +124,7 @@ static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
     uint8_t cruise_status = (msg->data[8] >> 4) & 0x7U;
     bool cruise_engaged = (cruise_status == 1U) || (cruise_status == 2U);
     hyundai_common_cruise_state_check(cruise_engaged);
+    safety.acc_main_on = GET_BIT(msg, 66U);  // MADS: ACC MAIN state for main cruise lateral engagement
   }
 }
 
